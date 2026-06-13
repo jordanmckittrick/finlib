@@ -39,14 +39,14 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-__all__ = ["ReturnsPath"]
+__all__ = ["EnsembleOfReturnsPaths"]
 
 FloatArray: TypeAlias = NDArray[np.float64]
 PerPath: TypeAlias = np.float64 | FloatArray
 
 
 @dataclass(frozen=True, eq=False)
-class ReturnsPath:
+class EnsembleOfReturnsPaths:
     """An immutable path, or ensemble of paths, of per-period log returns.
 
     The canonical representation is ``log_returns[i] = ln(W_i / W_{i-1})``,
@@ -115,7 +115,7 @@ class ReturnsPath:
     # Named explicitly so the object never sniffs its input and guesses.  #
     # ------------------------------------------------------------------ #
     @classmethod
-    def from_gross(cls, gross: ArrayLike, w0: float | ArrayLike = 1.0) -> ReturnsPath:
+    def from_gross(cls, gross: ArrayLike, w0: float | ArrayLike = 1.0) -> EnsembleOfReturnsPaths:
         """Construct from per-period gross returns ``1 + r``.
 
         Parameters
@@ -142,7 +142,7 @@ class ReturnsPath:
         return cls(np.log(gross_arr), w0)
 
     @classmethod
-    def from_wealth(cls, wealth: ArrayLike) -> ReturnsPath:
+    def from_wealth(cls, wealth: ArrayLike) -> EnsembleOfReturnsPaths:
         """Construct from a wealth series ``W_0, W_1, ..., W_n``.
 
         Parameters
@@ -166,7 +166,7 @@ class ReturnsPath:
         return cls(np.diff(np.log(wealth_arr), axis=-1), w0=wealth_arr[..., 0])
 
     @classmethod
-    def from_log_wealth(cls, log_wealth: ArrayLike) -> ReturnsPath:
+    def from_log_wealth(cls, log_wealth: ArrayLike) -> EnsembleOfReturnsPaths:
         """Construct from a log-wealth series ``ln W_0, ..., ln W_n``.
 
         Parameters
@@ -189,7 +189,7 @@ class ReturnsPath:
     @classmethod
     def from_running_growth_rate(
         cls, running_growth_rate: ArrayLike, w0: float | ArrayLike = 1.0
-    ) -> ReturnsPath:
+    ) -> EnsembleOfReturnsPaths:
         """Construct from the running growth-rate series.
 
         Inverts ``g_i = (1/i) * sum_{j<=i} l_j`` exactly via
