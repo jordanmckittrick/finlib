@@ -280,18 +280,17 @@ class ReturnsPath:
         # one-period slice gives that column the right shape -- (1,) for a
         # single path, (M, 1) for an ensemble -- without any branching.
         leading_zero = np.zeros_like(self.log_returns[..., :1])
-        log_ratio = np.concatenate(
-            [leading_zero, self.running_log_wealth_ratio], axis=-1
-        )
+        log_ratio = np.concatenate([leading_zero, self.running_log_wealth_ratio], axis=-1)
         wealth_over_w0 = np.exp(log_ratio)
 
-        if isinstance(self.w0, float):
+        if not isinstance(self.w0, np.ndarray):
             return self.w0 * wealth_over_w0
         # Per-path w0 of shape (M,): numpy broadcasts by aligning shapes
         # from the RIGHT, so (M,) against (M, n + 1) would misalign. Adding
         # a trailing length-1 axis makes it (M, 1): path axes align and the
         # value broadcasts across the n + 1 time points.
-        return self.w0[:, np.newaxis] * wealth_over_w0
+        else:
+            return self.w0[:, np.newaxis] * wealth_over_w0
 
     @property
     def final_log_wealth_ratio(self) -> PerPath:
@@ -349,7 +348,7 @@ class ReturnsPath:
         return self.final_wealth / self.w0 - 1.0
 
     # ------------------------------------------------------------------ #
-    # Path statistics                                                     #
+    # Path statistics                                                    #
     # ------------------------------------------------------------------ #
     @cached_property
     def log_return_variance(self) -> PerPath:
