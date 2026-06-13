@@ -38,6 +38,7 @@ from typing import TypeAlias
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
+import pandas as pd
 
 __all__ = ["EnsembleOfReturnsPaths"]
 
@@ -384,3 +385,65 @@ class EnsembleOfReturnsPaths:
         # wealth / peak <= 1 is "fraction of the historical peak retained";
         # its worst (minimum) value over the path gives the max drawdown.
         return 1.0 - (wealth / peak).min(axis=-1)
+    
+    def summarize_across_paths(
+        self, 
+        ensemble_array: NDArray[np.float64], 
+        threshold: float = 0.0
+        ) -> pd.DataFrame:
+        """Reduce an ensemble of per-period series across paths.
+ 
+        Computes, at each period, the cross-sectional distribution of
+        ``ensemble_array`` over the ``M`` paths: central tendency, an empirical
+        95% band, and the diffusion statistics relative to ``threshold``.
+        This reduces over the PATH axis (``axis=0``); time is the index.
+ 
+        Parameters
+        ----------
+        ensemble_array : NDArray[np.float64]
+            A per-period quantity drawn from THIS object, shape
+            ``(M, L)`` -- e.g. ``self.running_growth_rate`` (``L = n``) or
+            ``self.running_wealth`` (``L = n + 1``). Passed explicitly so
+            the threshold and the quantity stay coupled at the call site;
+            requires the 2-D (ensemble) form.
+        threshold : float, optional
+            The break-even level for the diffusion statistics: 0.0 for
+            growth rates / log quantities, 1.0 for wealth-relative levels.
+ 
+        Returns
+        -------
+        pd.DataFrame
+            One row per period (index 1..L, name ``"period"``), with
+            columns ``Mean``, ``Median``, ``CI Lower``, ``CI Upper``,
+            ``Fraction Above``, ``Fraction Below``, ``Net Diffusion Index``.
+            The 95% band is the empirical 2.5/97.5 percentiles across
+            paths -- asymmetric in general, not a parametric interval.
+ 
+        Raises
+        ------
+        ValueError
+            If ``ensemble_array`` is not 2-D (a single path has no cross-section).
+        """
+        ensemble_array = np.asarray(ensemble_array, dtype=float)
+        if ensemble_array.ndim != 2:
+            raise ValueError(
+                "summarize_across_paths needs a 2-D (M, L) ensemble series; "
+                f"got ndim={ensemble_array.ndim}. A single path has no cross-section "
+                "to reduce over."
+            )
+        lo, hi = np.quantile(ensemble_array, [0.025, 0.975], axis=0)
+        fraction_above = (ensemble_array > threshold).mean(axis=0)
+        fraction_below = (ensemble_array < threshold).mean(axis=0)
+        periods = pd.RangeIndex(1, ensemble_array.shape[1] + 1, name="period")
+        return pd.DataFrame(
+            {
+                "Mean": ensemble_array.mean(axis=0),
+                "Median": np.median(ensemble_array, axis=0),
+                "CI Lower": lo,
+                "CI Upper": hi,
+                "Fraction Above": fraction_above,
+                "Fraction Below": fraction_below,
+                "Net Diffusion Index": fraction_above - fraction_below,
+            },
+            index=periods,
+        )
